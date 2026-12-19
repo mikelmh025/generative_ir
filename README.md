@@ -107,12 +107,12 @@ Run from the repository root. The examples assume the COCO directory layout abov
 
 - **GenIR Evaluation**: Evaluate fake image to real image retrieval
   ```bash
-  python ChatIR/eval_img.py 
+  python ChatIR/eval_img.py --img_root ./data/mscoco
   ```
 
 - **Text-only Baseline Evaluation**
   ```bash
-  python ChatIR/eval_textonly.py 
+  python ChatIR/eval_textonly.py --img_root ./data/mscoco
   ```
 ### Evaluation Protocol & Replicability
 
