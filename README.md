@@ -2,39 +2,13 @@
 
 [![arXiv](https://img.shields.io/badge/arXiv-2506.06220-b31b1b.svg)](https://arxiv.org/abs/2506.06220)
 [![Project Page](https://img.shields.io/badge/Project-Page-green)](https://visual-generative-ir.github.io)
-[![NeurIPS](https://img.shields.io/badge/NeurIPS-2025-blue.svg)](https://arxiv.org/abs/2506.06220)
+[![NeurIPS](https://img.shields.io/badge/NeurIPS-2025-blue.svg)](https://proceedings.neurips.cc/paper_files/paper/2025/hash/c87da7d6ba0fb37236df181db9c2b8ff-Abstract-Conference.html)
 
-## Overview
-This is the official repository for the paper *GenIR: Generative Visual Feedback for Mental Image Retrieval* (NeurIPS 2025). GenIR introduces a novel approach to **Mental Image Retrieval (MIR)** - a realistic search scenario where users iteratively refine their queries based on mental images to retrieve intended images from a database. Unlike traditional one-shot text-to-image retrieval, our method addresses the multi-round, interactive nature of real-world human search behavior.
+What if image search could show you what it understood? GenIR draws an image from your description. You can point out what looks wrong, refine the description and search again.
 
-### Key Contributions
+[![Four rounds of visual feedback for a giraffe query from Figure 7](https://mikelmh025.github.io/Minghao-web-page/assets/research/genir.png)](https://visual-generative-ir.github.io/)
 
-- **New Task Definition**: We introduce Mental Image Retrieval (MIR), bridging the gap between benchmark performance and real-world search applications
-- **Generative Visual Feedback**: Our GenIR paradigm uses diffusion-based image generation to provide clear, interpretable visual feedback at each interaction round
-- **Automated Dataset Generation**: We develop a fully automated pipeline to create high-quality multi-round MIR datasets
-- **Superior Performance**: GenIR significantly outperforms existing interactive retrieval methods in MIR scenarios
-
-## Method
-
-### The Problem
-Traditional vision-language models excel at text-to-image retrieval benchmarks but struggle with real-world search scenarios where:
-- Users search based on **mental images** (ranging from vague recollections to vivid mental representations)
-- Search is an **iterative, multi-round process** rather than one-shot
-- Users need **clear, actionable feedback** to refine their queries effectively
-
-### Our Solution
-GenIR leverages **diffusion-based image generation** to:
-1. **Reify AI understanding** at each interaction round through synthetic visual representations
-2. **Provide interpretable feedback** that users can easily understand and act upon
-3. **Enable intuitive query refinement** through visual rather than abstract verbal feedback
-
-## Architecture
-
-```
-[Mental Image] → [Query] → [GenIR System] → [Visual Feedback + Retrieved Images]
-                    ↑                              ↓
-                [Refined Query] ← [User Feedback] ← [Next Round]
-```
+[Explore the examples](https://visual-generative-ir.github.io/) · [Check a download](#check-a-download) · [Run the experiments](#installation) · [Cite the paper](#citation)
 
 ## Dataset
 
@@ -75,6 +49,16 @@ snapshot_download(
 
 **Direct link**: [https://huggingface.co/datasets/dyang39/GenIR](https://huggingface.co/datasets/dyang39/GenIR)
 
+## Check a download
+
+Before starting an evaluation, point the checker at the directory containing the extracted `image_<id>` folders.
+
+```sh
+python check_rounds.py ./data/GenIR_dataset_MSCOCO --rounds 10
+```
+
+The checker looks for nonempty files from `generated_images/generated_0.jpg` through `generated_10.jpg` in each existing folder. It prints missing rounds and exits with status 1 for incomplete samples or 2 for an invalid root. It uses only the Python standard library. It cannot detect missing sample directories or corrupt image content.
+
 ## Installation
 
 This repository implements our proposed GenIR framework for mental image retrieval using multi-round caption refinement. The framework leverages generative models to improve retrieval performance through iterative refinement of image captions. While we primarily use Stable Diffusion 3.5 (SD3.5) and Gemma-3-4B in our experiments due to their ease of weight sharing, the framework is flexible and supports other generative models.
@@ -82,7 +66,7 @@ This repository implements our proposed GenIR framework for mental image retriev
 ### Clone & Submodule Setup
 
 ```bash
-git clone <repo-url>
+git clone https://github.com/mikelmh025/generative_ir.git
 cd generative_ir
 git submodule update --init --recursive
 ```
@@ -102,21 +86,21 @@ pip install -r requirements.txt
 
 ### Running Experiments
 
-We provide three different implementations:
+Run from the repository root. The examples assume the COCO directory layout above. The main pipeline defaults to CUDA devices 0 and 1 and requires access to the specified Gemma and Stable Diffusion weights. Use `--max_images 1 --refinement_rounds 1` for a short first pass with the main pipeline.
 
 - **GenIR (Ours)**: Fake image feedback using generative models (default: SD3.5 and Gemma-3-4B)
   ```bash
-  python genIR_CaptionImageRefinement.py
+  python genIR_CaptionImageRefinement.py --input_dir ./data/mscoco
   ```
 
 - **Baseline 1**: Prediction feedback
   ```bash
-  python genIR_CaptionRefinment_VIsualPredictionFeedBack.py 
+  python genIR_CaptionRefinment_VIsualPredictionFeedBack.py --input_dir ./data/mscoco
   ```
 
 - **Baseline 2**: Textual feedback
   ```bash
-  python genIR_CaptionRefinment_TextOnly.py 
+  python genIR_CaptionRefinment_TextOnly.py --input_dir ./data/mscoco
   ```
 
 ### Evaluation
@@ -162,10 +146,10 @@ For questions or discussions, please contact:
 If you find this work useful for your research, please cite:
 
 ```bibtex
-@article{yang2025genir,
+@inproceedings{yang2025genir,
   title={GenIR: Generative Visual Feedback for Mental Image Retrieval},
   author={Yang, Diji and Liu, Minghao and Lo, Chung-Hsiang and Zhang, Yi and Davis, James},
-  journal={arXiv preprint arXiv:2506.06220},
+  booktitle={Advances in Neural Information Processing Systems},
   year={2025}
 }
 ```
