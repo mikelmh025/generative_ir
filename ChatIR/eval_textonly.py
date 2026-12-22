@@ -7,6 +7,7 @@ import json
 import torch.nn.functional as F
 from baselines import ImageEmbedder, CLIP_ZERO_SHOT_BASELINE, BLIP_BASELINE
 import argparse
+from round_files import round_path
 
 class Corpus(torch.utils.data.Dataset):
     """ Dataset class for the corpus images (the 50k potential candidates)"""
@@ -131,10 +132,10 @@ class ImprovedChatIREval:
         
         for i in range(len(batch['text'])):
             target_name = batch['target_path'][i].split('/')[-1].split('.')[0]
-            text_path = f'{text_root}/{target_name}_caption_{dialog_length}.txt'
+            text_path = round_path(text_root, target_name, dialog_length, "caption")
             
             # Check if file exists before attempting to open it
-            if os.path.exists(text_path):
+            if text_path is not None:
                 text_lines = []
                 with open(text_path, 'r') as f:
                     for line in f:
@@ -173,8 +174,8 @@ class ImprovedChatIREval:
         for dl in range(11):
             current_valid = set()
             for target_name in all_target_names:
-                text_path = f'{text_root}/{target_name}_caption_{dl}.txt'
-                if os.path.exists(text_path):
+                text_path = round_path(text_root, target_name, dl, "caption")
+                if text_path is not None:
                     current_valid.add(target_name)
             
             # Keep only samples that have been valid for all dialog lengths so far

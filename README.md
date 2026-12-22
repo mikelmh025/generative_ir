@@ -47,6 +47,19 @@ snapshot_download(
 
 Remove `allow_patterns` for the full dataset. The selected sample contains [the original photo, dialogue and generated images](https://huggingface.co/datasets/dyang39/GenIR/tree/main/image_000000503420). The model and evaluation scripts also need the COCO image collection above.
 
+## Repair a GenIR download
+
+[Issue #1](https://github.com/mikelmh025/generative_ir/issues/1) affects [this Hub snapshot](https://huggingface.co/datasets/dyang39/GenIR/tree/255d7154f0728c18227289ab6e5e6bed4e9bc438). Of 2,064 VisDial queries, **2,061 have all 11 images** in the nested folders. The original archive also has only round 0 for `000000413417`, `000000482412` and `000000572738`. Use the complete sequences for cumulative image retrieval. Do not repeat frame 0 to fill later rounds.
+
+The flat folder is missing 12,750 images that are present in the nested folders. The image evaluator now reads either layout directly. To restore the full directory layout and external captions, run these commands on a **writable local copy of one full snapshot**. Allow several GB for duplicate files.
+
+```sh
+python repair_snapshot.py ./data/GenIR_dataset_MSCOCO
+python repair_snapshot.py ./data/GenIR_dataset_MSCOCO --apply
+```
+
+The first command previews changes. The second creates absent paths, using the other layout or the same round’s stored dialogue text. It never overwrites files or generates new images. On the linked snapshot, 36,150 paths can be restored. A second run should report zero paths to restore. The three incomplete sequences will still appear in the check below. Partial downloads may have other gaps.
+
 ## Check a download
 
 The checker runs with the Python standard library. Point it at the directory **containing** the `image_<id>` folders.
@@ -72,7 +85,7 @@ The JSON report lists missing sample directories in `missing_folders` and gaps i
 | 1 | A folder or frame is missing, or a frame is empty. |
 | 2 | Invalid arguments, unreadable input, missing root or no sample folders without an expected list. |
 
-This check does not decode images, verify captions or inspect the separate flat image collection. Run `python -m unittest test_check_rounds` for offline regression tests.
+This check does not decode images, verify captions or inspect the separate flat image collection. Run `python -m unittest test_check_rounds test_repair_snapshot` for offline regression tests.
 
 ## Installation
 
@@ -120,7 +133,11 @@ Run from the repository root. The examples assume the COCO directory layout abov
 
 ### Evaluation
 
-The image evaluator reads the flat files `<id>_<round>.jpg` under `--fake_images_dir`. The main pipeline writes those files and the nested directories checked above. The single-sample download only includes the nested layout. For a full downloaded snapshot, verify its separate `generated_images/` directory before using it as `--fake_images_dir`.
+Pass the snapshot root as `--fake_images_dir` for images or `--external_text_root` for captions. Legacy paths ending in `generated_images/` or `captions/` still work. Each lookup stays within the same image ID and round. For a partial download with no complete sequence, the image evaluator reports per-round results on varying samples. These cannot be compared as cumulative hits.
+
+```sh
+python ChatIR/eval_img.py --img_root ./data/mscoco --fake_images_dir ./data/GenIR_dataset_MSCOCO
+```
 
 - **GenIR image retrieval** with the main pipeline’s default output directory
   ```bash

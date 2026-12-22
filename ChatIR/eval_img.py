@@ -5,6 +5,7 @@ import json
 import torch.nn.functional as F
 from baselines import ImageEmbedder, CLIP_ZERO_SHOT_BASELINE, BLIP_BASELINE
 import argparse
+from round_files import round_path
 
 class GenIRCorpus(torch.utils.data.Dataset):
     """Dataset class for the corpus with support for fake generated images"""
@@ -44,10 +45,10 @@ class GenIRCorpus(torch.utils.data.Dataset):
             orig_filename = orig_filename[:-4]
         
         # Construct the fake image path
-        fake_img_path = os.path.join(self.fake_images_dir, f"{orig_filename}_{dialog_length}.jpg")
+        fake_img_path = round_path(self.fake_images_dir, orig_filename, dialog_length)
         
         # Check if the fake image exists
-        if not os.path.exists(fake_img_path):
+        if fake_img_path is None:
             return None  # Don't use fallback, return None to indicate missing image
         
         # Process and return the fake image
@@ -143,9 +144,9 @@ class GenIREval:
                     orig_filename = orig_filename[:-4]
                 
                 # Check if the fake image exists before trying to load it
-                fake_img_path = os.path.join(self.cfg['fake_images_dir'], f"{orig_filename}_{dialog_length}.jpg")
+                fake_img_path = round_path(self.cfg['fake_images_dir'], orig_filename, dialog_length)
                 
-                if os.path.exists(fake_img_path):
+                if fake_img_path is not None:
                     # Only include this target if the fake image exists
                     fake_img = self.corpus_dataset.preprocessor(fake_img_path)
                     fake_images.append(fake_img)
@@ -310,7 +311,9 @@ class GenIREval:
                         elif orig_filename.endswith('.png'):
                             orig_filename = orig_filename[:-4]
                         
-                        fake_img_path = os.path.join(self.cfg['fake_images_dir'], f"{orig_filename}_{dl}.jpg")
+                        fake_img_path = round_path(self.cfg['fake_images_dir'], orig_filename, dl)
+                        if fake_img_path is None:
+                            raise FileNotFoundError(f"Lost image {orig_filename} at round {dl} during evaluation")
                         fake_img = self.corpus_dataset.preprocessor(fake_img_path)
                         fake_images.append(fake_img)
                     
@@ -350,55 +353,17 @@ class GenIREval:
 
     def _find_consistent_samples(self, dataloader):
         """Find samples that have fake images for all dialog lengths"""
-        # This is a helper function to identify samples that have fake images 
-        # for all dialog lengths (0-10), so we can make a fair comparison
-        valid_samples = set(range(len(dataloader.dataset)))
-        
-        # To avoid loading the entire dataset multiple times, we'll check file existence directly
-        filenames_by_idx = {}
-        
-        # First gather all image filenames
-        original_dl = dataloader.dataset.dialog_length
-        dataloader.dataset.dialog_length = 0  # Set to any valid value to avoid assertion errors
-        
-        print("Gathering image filenames...")
-        for batch_idx, batch in enumerate(tqdm.tqdm(dataloader)):
-            for i, path in enumerate(batch['target_path']):
-                # Calculate the global index of this sample
-                global_idx = batch_idx * dataloader.batch_size + i
-                if global_idx >= len(dataloader.dataset):
-                    continue  # Skip if we're out of bounds (can happen in the last batch)
-                
-                # Extract the original image filename
-                orig_filename = os.path.basename(path)
-                if orig_filename.endswith('.jpg'):
-                    orig_filename = orig_filename[:-4]
-                elif orig_filename.endswith('.png'):
-                    orig_filename = orig_filename[:-4]
-                
-                filenames_by_idx[global_idx] = orig_filename
-        
-        # Now check which samples have fake images for all dialog lengths
-        print("Checking for consistent samples across all dialog lengths...")
-        for dl in range(11):
-            current_valid = set()
-            
-            for idx, filename in tqdm.tqdm(filenames_by_idx.items(), desc=f"Dialog length {dl}"):
-                fake_img_path = os.path.join(self.cfg['fake_images_dir'], f"{filename}_{dl}.jpg")
-                if os.path.exists(fake_img_path):
-                    current_valid.add(idx)
-            
-            # Keep only samples that have been valid for all dialog lengths so far
-            valid_samples = valid_samples.intersection(current_valid)
-            print(f"Dialog length {dl}: {len(current_valid)} valid samples, {len(valid_samples)} consistent so far")
-            
-            if not valid_samples:
-                break  # No need to continue if we already have no valid samples
-        
-        # Restore original dialog length
-        dataloader.dataset.dialog_length = original_dl
-        
-        return list(valid_samples)
+        complete = []
+        missing = []
+        for index, query in enumerate(dataloader.dataset.queries):
+            name = os.path.splitext(os.path.basename(query["img"]))[0]
+            if all(round_path(self.cfg["fake_images_dir"], name, i) for i in range(11)):
+                complete.append(index)
+            else:
+                missing.append(name)
+        if missing:
+            print(f"{len(missing)} incomplete sequences (first 10): {', '.join(missing[:10])}")
+        return complete
 
     def index_corpus(self):
         """Prepare corpus (image search space)"""
@@ -512,7 +477,7 @@ if __name__ == '__main__':
                     help='Root directory for images')
     parser.add_argument('--fake_images_dir', type=str,
                         default='results_genir/caption_refinement_output_infinity/generated_images/',
-                        help='Directory containing fake/generated images')
+                        help='GenIR snapshot root or flat generated_images directory')
     parser.add_argument('--baseline', type=str, default='blip-zero-shot',
                         help='Baseline model to use (blip-zero-shot or clip-zero-shot)')
     parser.add_argument('--hits_at', type=int, default=10,
